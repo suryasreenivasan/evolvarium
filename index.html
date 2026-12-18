@@ -1,0 +1,285 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Evolvarium: watch natural selection happen</title>
+<meta name="description" content="An evolution sandbox in your browser. Creatures with genes for speed, size, sensing and colour evolve by natural selection, live, with experiments, charts and family lines.">
+<meta name="theme-color" content="#f3f5f1">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Evolvarium: an evolution sandbox">
+<meta property="og:description" content="Watch natural selection happen live: creatures evolve speed, size and sensing as they compete for food and dodge hunters.">
+<meta property="og:image" content="https://suryasreenivasan.github.io/evolvarium/docs/og.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="assets/icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="css/style.css">
+<script>
+  // Pick the theme before the page paints (no flash). Saved choice wins, else the system setting.
+  (function () {
+    var saved = null;
+    try { saved = localStorage.getItem("evolvarium-theme"); } catch (e) {}
+    var dark = saved ? saved === "dark" : window.matchMedia && matchMedia("(prefers-color-scheme: dark)").matches;
+    document.documentElement.setAttribute("data-theme", dark ? "dark" : "light");
+  })();
+</script>
+</head>
+<body>
+<a class="skip-link" href="#world-section">Skip to the simulation</a>
+
+<header class="site-header">
+  <div class="brand">
+    <svg class="logo" viewBox="0 0 48 48" aria-hidden="true" focusable="false">
+      <circle cx="24" cy="24" r="21" class="logo-dish"/>
+      <circle cx="17" cy="20" r="6" class="logo-a"/>
+      <circle cx="30" cy="16" r="3.5" class="logo-b"/>
+      <circle cx="29" cy="31" r="8" class="logo-c"/>
+      <circle cx="15" cy="32" r="1.8" class="logo-food"/>
+      <circle cx="37" cy="25" r="1.8" class="logo-food"/>
+    </svg>
+    <div>
+      <h1>Evolvarium</h1>
+      <p class="tagline">An evolution sandbox: watch natural selection happen, live.</p>
+    </div>
+  </div>
+  <nav class="header-nav" aria-label="Page">
+    <a href="#how">How it works</a>
+    <a href="https://github.com/suryasreenivasan/evolvarium">Source</a>
+    <button type="button" id="theme-toggle" class="icon-btn" aria-label="Switch to dark theme">
+      <svg class="icon icon-moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5Z"/></svg>
+      <svg class="icon icon-sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>
+    </button>
+  </nav>
+</header>
+
+<main id="main">
+  <div class="exp-bar">
+    <span class="exp-bar-label" id="exp-label">Experiments</span>
+    <div class="exp-tabs" role="tablist" aria-labelledby="exp-label" id="exp-tabs"></div>
+  </div>
+
+  <div class="layout">
+    <div class="col col-main">
+      <section id="world-section" class="world-card" aria-label="Simulation">
+        <div class="world-wrap" id="world-wrap">
+          <canvas id="world" tabindex="0" role="img" aria-label="The simulation world"></canvas>
+          <div class="hud" id="hud" aria-hidden="true"></div>
+          <div class="colour-key" id="colour-key" aria-hidden="true"></div>
+          <div class="world-overlay" id="extinct" hidden>
+            <div class="overlay-card" role="alertdialog" aria-labelledby="extinct-title" aria-describedby="extinct-text">
+              <h2 id="extinct-title">Extinct</h2>
+              <p id="extinct-text"></p>
+              <div class="btn-row">
+                <button type="button" class="btn primary" data-action="restart">Run it again</button>
+                <button type="button" class="btn" data-action="new-seed">Try a new seed</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="transport" role="group" aria-label="Playback">
+          <button type="button" class="btn primary" id="play-btn" aria-keyshortcuts="Space">
+            <svg class="icon icon-pause" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14M16 5v14"/></svg>
+            <svg class="icon icon-play" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5l12 7-12 7z"/></svg>
+            <span class="label">Pause</span>
+          </button>
+          <button type="button" class="btn" id="step-btn" aria-keyshortcuts="." title="Advance a tenth of a second (.)">
+            <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 5l9 7-9 7zM18 5v14"/></svg>
+            <span class="label">Step</span>
+          </button>
+          <div class="speed">
+            <label for="speed-range">Speed</label>
+            <input type="range" id="speed-range" min="0" max="12" step="1">
+            <output id="speed-out" for="speed-range">×8</output>
+          </div>
+          <button type="button" class="btn" id="ff-btn" aria-pressed="false" aria-keyshortcuts="F" title="As fast as your computer can go (F)">
+            <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5l8 7-8 7zM12 5l8 7-8 7z"/></svg>
+            <span class="label">Fast-forward</span>
+          </button>
+          <button type="button" class="btn" id="restart-btn" aria-keyshortcuts="R" title="Restart with the same seed (R)">
+            <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12a8 8 0 1 0 2.4-5.7M4 4v5h5"/></svg>
+            <span class="label">Restart</span>
+          </button>
+          <div class="seed">
+            <label for="seed-input">Seed</label>
+            <input type="text" id="seed-input" spellcheck="false" autocomplete="off" aria-describedby="seed-hint">
+            <button type="button" class="btn icon-only" id="seed-btn" aria-keyshortcuts="N" title="New random seed (N)" aria-label="New random seed">
+              <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="3"/><circle cx="9" cy="9" r="1.2" class="dot"/><circle cx="15" cy="15" r="1.2" class="dot"/><circle cx="15" cy="9" r="1.2" class="dot"/><circle cx="9" cy="15" r="1.2" class="dot"/></svg>
+            </button>
+            <button type="button" class="btn icon-only" id="link-btn" title="Copy a link to this run" aria-label="Copy a link to this run">
+              <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/></svg>
+            </button>
+          </div>
+          <p class="sr-only" id="seed-hint">The same seed with the same settings replays exactly the same run. Press Enter to restart with it.</p>
+        </div>
+      </section>
+
+      <section class="panel settings" aria-labelledby="settings-title">
+        <h2 id="settings-title">Settings</h2>
+        <div class="slider-grid">
+          <div class="slider-row">
+            <div class="slider-head"><label for="food-range">Food</label><output id="food-out" for="food-range"></output></div>
+            <input type="range" id="food-range" min="2" max="80" step="1" aria-describedby="food-hint">
+            <p class="hint" id="food-hint">New pellets per second. More food, more creatures.</p>
+          </div>
+          <div class="slider-row">
+            <div class="slider-head"><label for="hunter-range">Hunters</label><output id="hunter-out" for="hunter-range"></output></div>
+            <input type="range" id="hunter-range" min="0" max="16" step="1" aria-describedby="hunter-hint">
+            <p class="hint" id="hunter-hint">They swallow creatures below size 1.3, and smaller ones more easily. They don't evolve.</p>
+          </div>
+          <div class="slider-row">
+            <div class="slider-head"><label for="mutrate-range">Mutation chance</label><output id="mutrate-out" for="mutrate-range"></output></div>
+            <input type="range" id="mutrate-range" min="0" max="1" step="0.05" aria-describedby="mutrate-hint">
+            <p class="hint" id="mutrate-hint">How often each gene of a baby gets a copying mistake.</p>
+          </div>
+          <div class="slider-row">
+            <div class="slider-head"><label for="mutsize-range">Mutation size</label><output id="mutsize-out" for="mutsize-range"></output></div>
+            <input type="range" id="mutsize-range" min="0" max="0.8" step="0.01" aria-describedby="mutsize-hint">
+            <p class="hint" id="mutsize-hint">How big a typical mistake is.</p>
+          </div>
+        </div>
+        <fieldset class="chips">
+          <legend>Genes that can evolve</legend>
+          <label class="chip"><input type="checkbox" data-gene="speed"><span><i class="swatch s-speed" aria-hidden="true"></i>Speed</span></label>
+          <label class="chip"><input type="checkbox" data-gene="size"><span><i class="swatch s-size" aria-hidden="true"></i>Size</span></label>
+          <label class="chip"><input type="checkbox" data-gene="sense"><span><i class="swatch s-sense" aria-hidden="true"></i>Sensing</span></label>
+          <label class="chip"><input type="checkbox" data-gene="hue"><span><i class="swatch s-hue" aria-hidden="true"></i>Colour</span></label>
+        </fieldset>
+        <fieldset class="segmented" id="colour-by">
+          <legend>Colour creatures by</legend>
+          <label><input type="radio" name="colour-by" value="family"><span>Their colour gene</span></label>
+          <label><input type="radio" name="colour-by" value="speed"><span>Speed</span></label>
+          <label><input type="radio" name="colour-by" value="size"><span>Size</span></label>
+          <label><input type="radio" name="colour-by" value="sense"><span>Sensing</span></label>
+        </fieldset>
+      </section>
+
+      <section class="panel inspector" id="inspector" aria-labelledby="inspector-title">
+        <div class="panel-head">
+          <h2 id="inspector-title">Creature inspector</h2>
+          <div class="btn-row">
+            <button type="button" class="btn small" id="pick-btn" aria-keyshortcuts="I">Pick one at random</button>
+            <button type="button" class="btn small" id="clear-btn" hidden>Clear</button>
+          </div>
+        </div>
+        <div id="inspector-body">
+          <p class="empty">Click a creature in the world to see its genes, its family line and how many of its descendants are still alive.</p>
+        </div>
+      </section>
+    </div>
+
+    <div class="col col-side">
+      <section class="panel exp-card" id="exp-card" role="tabpanel" aria-labelledby="exp-title" tabindex="-1">
+        <p class="eyebrow" id="exp-eyebrow"></p>
+        <h2 id="exp-title"></h2>
+        <p class="lead" id="exp-lead"></p>
+        <p id="exp-body"></p>
+        <div class="callouts">
+          <p><strong>Watch:</strong> <span id="exp-watch"></span></p>
+          <p><strong>Try this:</strong> <span id="exp-try"></span></p>
+        </div>
+        <div class="btn-row" id="exp-variants"></div>
+      </section>
+
+      <section class="panel charts" aria-labelledby="charts-title">
+        <h2 id="charts-title" class="sr-only">Charts</h2>
+
+        <figure class="chart" id="pop-chart">
+          <figcaption>
+            <span class="chart-title">Population</span>
+            <span class="chart-legend" data-legend></span>
+          </figcaption>
+          <div class="chart-box" tabindex="0" aria-describedby="pop-desc">
+            <canvas aria-hidden="true"></canvas>
+            <div class="tip" hidden></div>
+          </div>
+          <p class="chart-note" id="pop-desc"></p>
+        </figure>
+
+        <figure class="chart" id="gene-chart">
+          <figcaption>
+            <span class="chart-title">Average genes</span>
+            <span class="chart-legend" data-legend></span>
+          </figcaption>
+          <div class="chart-box" tabindex="0" aria-describedby="gene-desc">
+            <canvas aria-hidden="true"></canvas>
+            <div class="tip" hidden></div>
+          </div>
+          <p class="chart-note" id="gene-desc"></p>
+        </figure>
+
+        <figure class="chart" id="hist-chart">
+          <figcaption>
+            <label class="chart-title" for="hist-gene">How common each value is</label>
+            <select id="hist-gene">
+              <option value="speed">Speed</option>
+              <option value="size">Size</option>
+              <option value="sense">Sensing</option>
+              <option value="hue">Colour</option>
+            </select>
+          </figcaption>
+          <div class="chart-box" tabindex="0" aria-describedby="hist-desc">
+            <canvas aria-hidden="true"></canvas>
+            <div class="tip" hidden></div>
+          </div>
+          <p class="chart-note" id="hist-desc"></p>
+        </figure>
+
+        <details class="data-table" id="data-table">
+          <summary>Data table</summary>
+          <div class="table-wrap" tabindex="0" role="region" aria-label="Data table">
+            <table>
+              <caption class="sr-only">Samples of the run over time</caption>
+              <thead><tr><th scope="col">Time</th><th scope="col">Creatures</th><th scope="col">Families</th><th scope="col">Hunters</th><th scope="col">Avg speed</th><th scope="col">Avg size</th><th scope="col">Avg sensing</th></tr></thead>
+              <tbody></tbody>
+            </table>
+          </div>
+          <button type="button" class="btn small" id="csv-btn">Download all data (CSV)</button>
+        </details>
+      </section>
+    </div>
+  </div>
+
+  <section class="how" id="how" aria-labelledby="how-title">
+    <h2 id="how-title">How it works</h2>
+    <div class="how-grid">
+      <div>
+        <h3>The creatures</h3>
+        <p>Every creature carries four genes. <strong>Speed</strong>, <strong>size</strong> and <strong>sensing</strong> are multipliers where 1.0 is "normal"; <strong>colour</strong> is just a hue. A creature wanders around, steers towards the nearest food pellet it can sense and eats it for energy. If it can sense a hunter that could swallow it, it runs away instead.</p>
+        <h3>Energy</h3>
+        <p>Being alive costs energy every second, and the cost depends on the genes:</p>
+        <p class="formula">cost per second = 0.05 × speed² + 0.02 × size³ + 0.03 × sensing</p>
+        <p>So running twice as fast costs four times as much, and a body twice as big costs eight times as much to keep. A food pellet is worth 1. A creature that runs out of energy starves; one that lives 60 seconds (give or take 15%) dies of old age.</p>
+      </div>
+      <div>
+        <h3>Babies and mutations</h3>
+        <p>When a creature has 2.2 energy it splits: it spends 1.2 and a baby appears next to it with 1.0. The baby copies its parent's genes, but each gene has a chance (<em>mutation chance</em>) of being multiplied by a random factor near 1 (how far from 1 is the <em>mutation size</em>). Nothing else is passed on. Nobody chooses the winners: genes that help their owners leave more babies simply become more common.</p>
+        <h3>Hunters</h3>
+        <p>Hunters are faster than a normal creature and chase the nearest one they could swallow. A creature at size 0.5 or below is always swallowed, one at 1.3 or above never is, and in between the odds fall off evenly, so every bit of size helps. After a meal a hunter rests for two seconds. Hunters don't evolve: they are a pressure you control with the slider.</p>
+      </div>
+      <div>
+        <h3>Seeds and fairness</h3>
+        <p>All randomness comes from a seeded random number generator, so the same seed with the same settings replays the exact same run, in any browser tab. Change the seed to see how much of the result is luck. Every experiment was tested on many seeds to check that its trend is real, not a lucky run.</p>
+        <h3>Under the hood</h3>
+        <p>Plain HTML, CSS and JavaScript with no libraries and no build step. Food is stored in a spatial grid so each creature only checks nearby cells; that keeps hundreds of creatures smooth. The simulation runs in fixed ticks of 1/30 second, separate from drawing, so speed settings never change the outcome.</p>
+        <h3>Keyboard</h3>
+        <p><kbd>Space</kbd> pause · <kbd>.</kbd> step · <kbd>F</kbd> fast-forward · <kbd>R</kbd> restart · <kbd>N</kbd> new seed · <kbd>I</kbd> inspect a random creature · <kbd>Esc</kbd> clear · <kbd>1</kbd>–<kbd>5</kbd> experiments. On a chart, the arrow keys read the values.</p>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer class="site-footer">
+  <p>Evolvarium · made by <a href="https://github.com/suryasreenivasan">suryasreenivasan</a> · <a href="https://github.com/suryasreenivasan/evolvarium">source code</a> · MIT license</p>
+</footer>
+
+<div class="sr-only" aria-live="polite" id="announcer"></div>
+
+<script src="js/rng.js"></script>
+<script src="js/sim.js"></script>
+<script src="js/presets.js"></script>
+<script src="js/colors.js"></script>
+<script src="js/charts.js"></script>
+<script src="js/render.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>

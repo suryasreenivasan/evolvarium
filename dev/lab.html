@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Evolvarium lab (headless experiment runner)</title>
+<!--
+  Runs simulations without drawing anything and prints a JSON summary.
+  Used to tune the rules and check that every experiment shows its trend
+  for many seeds. Pass the experiment as JSON in the URL hash:
+
+    lab.html#{"runs":[{"preset":"speed","seed":"a","T":600,"every":60}]}
+
+  dev/run_lab.py drives this with headless Edge (--dump-dom).
+-->
+<script src="../js/rng.js"></script>
+<script src="../js/sim.js"></script>
+<script src="../js/presets.js"></script>
+</head>
+<body>
+<pre id="out">running</pre>
+<script>
+(function () {
+  "use strict";
+  const out = document.getElementById("out");
+  let spec;
+  try {
+    spec = JSON.parse(decodeURIComponent(location.hash.slice(1) || "{}"));
+  } catch (e) {
+    out.textContent = JSON.stringify({ error: "bad spec: " + e.message });
+    return;
+  }
+
+  function setupFor(run) {
+    let setup = {};
+    if (run.preset) {
+      const p = (Evo.PRESETS || []).find((x) => x.id === run.preset);
+      if (!p) throw new Error("no preset " + run.preset);
+      setup = Evo.presetSetup(p, run.variant, run.seed === "preset" ? p.seed : run.seed);
+      run.seed = setup.seed;
+    }
+    if (run.params) setup.params = Object.assign({}, setup.params || {}, run.params);
+    if (run.evolve) setup.params.evolve = Object.assign({}, (setup.params || {}).evolve || {}, run.evolve);
+    if (run.init) setup.init = Object.assign({}, setup.init || {}, run.init);
+    if (run.timeline) setup.timeline = run.timeline;
+    if (run.rules) {
+      for (const k in run.rules) {
+        if (k === "hunter") Object.assign(Evo.RULES.hunter, run.rules.hunter);
+        else Evo.RULES[k] = run.rules[k];
+      }
+    }
+    if (!run.preset) setup.seed = run.seed;
+    return setup;
+  }
+
+  const results = [];
+  const rulesBackup = JSON.parse(JSON.stringify(Evo.RULES));
+  for (const run of spec.runs || []) {
+    Object.assign(Evo.RULES, JSON.parse(JSON.stringify(rulesBackup)));
+    const setup = setupFor(run);
+    const w = new Evo.World(setup);
+    const every = run.every || 60;
+    const rows = [];
+    const snap = () => {
+      const s = w.snapshot();
+      rows.push({
+        t: Math.round(w.time),
+        pop: s.pop,
+        food: s.food,
+        fam: s.families,
+        gen: +s.gen.toFixed(1),
+        speed: +s.speed.toFixed(3),
+        size: +s.size.toFixed(3),
+        sense: +s.sense.toFixed(3),
+        speedSd: +s.speedSd.toFixed(3),
+        sizeSd: +s.sizeSd.toFixed(3),
+        eaten: w.totals.eaten,
+        esc: w.totals.escaped,
+        nokid: w.totals.childless,
+        born: w.totals.born,
+        starved: w.totals.starved,
+        old: w.totals.oldAge,
+        h: w.hunters.length,
+      });
+    };
+    snap();
+    const t0 = performance.now();
+    let ticks = 0, maxPop = 0;
+    const totalTicks = Math.round(run.T / Evo.RULES.dt);
+    const everyTicks = Math.round(every / Evo.RULES.dt);
+    for (let i = 1; i <= totalTicks; i++) {
+      w.step();
+      ticks++;
+      if (w.creatures.length > maxPop) maxPop = w.creatures.length;
+      if (i % everyTicks === 0) snap();
+      if (w.creatures.length === 0) { snap(); break; }
+    }
+    const ms = performance.now() - t0;
+    results.push({
+      name: run.name || run.preset || "run",
+      seed: run.seed,
+      msPerTick: +(ms / Math.max(1, ticks)).toFixed(4),
+      maxPop,
+      extinctAt: w.extinctAt,
+      markers: w.markers.map((m) => Math.round(m.t) + ":" + m.label),
+      rows,
+    });
+  }
+  out.textContent = JSON.stringify(results);
+})();
+</script>
+</body>
+</html>
