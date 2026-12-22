@@ -2,9 +2,11 @@
 
 **Watch natural selection happen, live in your browser.**
 
-[![Evolvarium in 22 seconds: the Hunters experiment, with the average size at 1.34× and climbing](docs/video-poster.jpg)](docs/video.mp4)
+[![Evolvarium in 22 seconds: the Hunters experiment, with the average size at 1.34× and climbing](docs/trailer-preview.webp)](https://suryasreenivasan.github.io/#trailer-evolvarium)
 
-*▶ Click the picture for a 22-second video: what Evolvarium is, and two experiments running live.*
+**[▶ Watch the trailer with sound](https://suryasreenivasan.github.io/#trailer-evolvarium)** (22 seconds)
+
+*What Evolvarium is, and two experiments running live.*
 
 Hundreds of little creatures share a petri dish. Each one carries genes for speed, size, sensing range and colour. Food appears over time, and moving fast, being big and sensing far all cost energy. A creature that collects enough energy splits in two, and the baby's genes are copied with small random mistakes. Nobody designs anything: the genes of whoever leaves more babies simply become more common, and you can watch the averages shift on live charts.
 
