@@ -327,6 +327,21 @@ input[type="text"] {
 
 /* ---------- experiment tabs ---------- */
 
+.start-here {
+  max-width: 1440px;
+  margin: 0 auto 14px;
+  padding: 10px 14px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  border-radius: 10px;
+  background: var(--accent-soft);
+}
+.start-here p { margin: 0; }
+.start-here .btn { flex: none; min-height: 40px; }
+@media (max-width: 1480px) { .start-here { margin-inline: 20px; } }
+@media (max-width: 600px) { .start-here { margin-inline: 12px; } }
 .exp-bar {
   max-width: 1480px;
   margin: 0 auto;

@@ -313,6 +313,20 @@
       }
     });
 
+    // A short hint for first-time visitors. Once closed, it stays closed.
+    let started = false;
+    try {
+      started = !!localStorage.getItem("evolvarium-started");
+    } catch (e) {}
+    $("start-here").hidden = started;
+    $("start-ok").addEventListener("click", () => {
+      $("start-here").hidden = true;
+      $("play-btn").focus();
+      try {
+        localStorage.setItem("evolvarium-started", "1");
+      } catch (e) {}
+    });
+
     $("theme-toggle").addEventListener("click", () => {
       const dark = document.documentElement.getAttribute("data-theme") !== "dark";
       setTheme(dark ? "dark" : "light");
